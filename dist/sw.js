@@ -1,4 +1,4 @@
-const VERSION = '1fc02f0e3d642474';
+const VERSION = 'aa0d2f78826860c7';
 const PREFIX = 'rvu-daily-shell-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./','./index.html','./styles.css','./app.js','./auto-backup.js','./engine.js','./salary.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
