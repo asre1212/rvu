@@ -1,5 +1,6 @@
 import { RATES, RULE_VERSION, SCHEMA_VERSION, STORAGE_KEY, RECOVERY_KEY, TECHNIQUES, LABELS, validateEntry, validateSchedule, scheduledProcedures, analyzeActivity, calculate, formatRVU, parseBackup, mergeData, summarize, summarizeCMSStyle, validDate, paymentRows, validatePayment } from './engine.js';
 import { annualSalary } from './salary.js';
+window.backup = TrackerBackup.setup({id:'rvu', validate: value => Boolean(parseBackup(JSON.stringify(value))), read: () => JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'), write: value => localStorage.setItem(STORAGE_KEY,JSON.stringify(parseBackup(JSON.stringify(value))))});
 const $ = id => document.getElementById(id);
 const dollars = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const annualDollars = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
@@ -45,6 +46,7 @@ function saveData(next) {
     const current = localStorage.getItem(STORAGE_KEY);
     const merged = current ? mergeData(parseBackup(current),next) : next;
     localStorage.setItem(STORAGE_KEY,JSON.stringify(merged));
+    window.backup.capture();
     data=merged; $('storage-warning').hidden=true; render(); return true;
   } catch (e) { storageWarning('Could not save this change. Your previous entries are intact. Export a backup and check available device storage.'); toast('Entry was not saved.'); return false; }
 }
