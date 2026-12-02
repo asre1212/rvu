@@ -36,7 +36,7 @@ function toast(message, undo = null) {
 }
 $('toast-undo').addEventListener('click',()=>{ const action=undoAction; $('toast').hidden=true; undoAction=null; action?.(); });
 function timestamp() {
-  const stamps = [...data.notes.map(n=>n.createdAt),...data.payments.map(p=>p.updatedAt),...data.entries.map(e=>e.updatedAt),...data.schedules.map(s=>s.updatedAt),...Object.values(data.tombstones),...Object.values(data.scheduleTombstones)];
+  const stamps = [...data.payments.map(p=>p.updatedAt),...data.entries.map(e=>e.updatedAt),...data.schedules.map(s=>s.updatedAt),...Object.values(data.tombstones),...Object.values(data.scheduleTombstones)];
   const latest = stamps.reduce((n,s)=>Math.max(n,Date.parse(s)),0);
   return new Date(Math.max(Date.now(),latest+1)).toISOString();
 }
@@ -368,7 +368,7 @@ function renderNotes() {
 $('note-text').addEventListener('input',()=>{noteDirty=!!$('note-text').value;});
 $('note-form').addEventListener('submit',event=>{
   event.preventDefault();const text=$('note-text').value.trim();if(!text)return;
-  if(saveData({...data,notes:[...data.notes,{id:newId(),text,createdAt:timestamp()}]})){
+  if(saveData({...data,notes:[...data.notes,{id:newId(),text,createdAt:new Date().toISOString()}]})){
     $('note-text').value='';noteDirty=false;toast('Note saved.');considerUpdate();
   }
 });
