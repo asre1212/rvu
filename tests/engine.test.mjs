@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {calculate,sideCalculation,summarize,parseBackup,mergeData,RULE_VERSION,LEGACY_RULE_VERSION,SCHEMA_VERSION,validDate,formatRVU,scheduledProcedures,validateSchedule,analyzeActivity,paymentRows,validatePayment} from '../dist/engine.js';
 const entry=(changes={})=>({id:'test-1',date:'2026-11-01',type:'colon',lower:[],upper:[],quantity:1,ruleVersion:RULE_VERSION,updatedAt:'2026-11-01T18:00:00Z',...changes});
-const backup=entries=>({app:'rvu-daily',schemaVersion:SCHEMA_VERSION,entries,tombstones:{},schedules:[],scheduleTombstones:{},payments:[]});
+const backup=entries=>({app:'rvu-daily',schemaVersion:SCHEMA_VERSION,entries,tombstones:{},schedules:[],scheduleTombstones:{},payments:[],notes:[]});
 test('eight 2026 work values; therapeutic code includes diagnostic work',()=>{
   const lower=[31800,34700,44600,58900],upper=[20400,23300,33800,47500];
   for(const [i,tech] of [null,'forceps','snare','emr'].entries()){

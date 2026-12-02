@@ -2,6 +2,10 @@
 
 A small, local-first, installable PWA for GI work RVU tracking. Source lives in **asre1212/rvu**.
 
+## Analysis notes
+
+The bottom of Analysis has a collapsed **Notes** section. Open it to type a multiline note and save it with the date and time entered, newest first. Notes span all analysis periods and stay in the existing local device storage; they are never sent to GitHub or a server. Schema 5 JSON backups include notes, and importing schemas 1–4 preserves existing notes. Back up before changing devices or clearing website data. An unsaved note delays automatic app updates.
+
 ## Annualized salary (v1.4.0)
 
 Analysis compares two annual salary scenarios: **full work RVUs** and the existing **CMS-style adjusted work RVUs**. Each uses its own unrounded average per completed-case day in the selected month/all-time period, through today. The projection year is independent and defaults to next year (2027 at release); years 2021–2100 are selectable. Empty periods show no projected RVUs, incentive or salary.
@@ -95,7 +99,7 @@ References reviewed November 1, 2026:
 
 ### Existing data and migration
 
-Rule version is `2026-work-rvu-v2`; backup schema is 4, with the storage key unchanged. Version-1, version-2 and version-3 backups remain importable. Parsing preserves IDs, dates, quantities, timestamps and tombstones, and recalculates full work totals. The user's separate-lesion assumption applies to multiple techniques in **existing and new entries**; there is no review queue or extra entry step.
+Rule version is `2026-work-rvu-v2`; backup schema is 5, with the storage key unchanged. Version-1, version-2 and version-3 backups remain importable. Parsing preserves IDs, dates, quantities, timestamps and tombstones, and recalculates full work totals. The user's separate-lesion assumption applies to multiple techniques in **existing and new entries**; there is no review queue or extra entry step.
 
 Before first converting on-device version-1 data, the app stores the exact original JSON under `rvu-daily-before-work-rvu-v2`, available via **Export pre-update backup**. If this backup or migration cannot be written, saving is blocked to protect existing data. Importing an older backup does not overwrite newer edits. Old app versions reject schema 3 rather than modifying it with the former rule.
 
