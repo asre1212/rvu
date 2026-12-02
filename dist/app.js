@@ -7,13 +7,13 @@ const annualDollars = new Intl.NumberFormat('en-US',{style:'currency',currency:'
 const annualRVUs = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const dateLabel = (date, options) => new Date(date+'T12:00:00').toLocaleDateString('en-US',options);
-const emptyData = () => ({ app:'rvu-daily',schemaVersion:SCHEMA_VERSION,entries:[],tombstones:{},schedules:[],scheduleTombstones:{},payments:[] });
+const emptyData = () => ({ app:'rvu-daily',schemaVersion:SCHEMA_VERSION,entries:[],tombstones:{},schedules:[],scheduleTombstones:{},payments:[],notes:[] });
 const blankDraft = type => ({type,lower:[],upper:[],quantity:1});
 const newId = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 let data = emptyData(), selectedDate = localDate(), month = selectedDate.slice(0,7), tab = 'journal';
 $('salary-year').value = Math.min(2100, new Date().getFullYear() + 1);
 let draft = blankDraft('colon'), editId = null, dirty = false, pendingImport = null;
-let paymentDirty = false;
+let paymentDirty = false, noteDirty = false;
 let scheduleDirty = false, scheduleDate = null;
 let blockedStorage = false, rawStorage = null, waitingWorker = null, swRegistration = null, reloading = false, reloadNeeded = false, hadController = !!navigator.serviceWorker?.controller, installPrompt = null;
 let toastTimer, undoAction;
@@ -36,7 +36,7 @@ function toast(message, undo = null) {
 }
 $('toast-undo').addEventListener('click',()=>{ const action=undoAction; $('toast').hidden=true; undoAction=null; action?.(); });
 function timestamp() {
-  const stamps = [...data.payments.map(p=>p.updatedAt),...data.entries.map(e=>e.updatedAt),...data.schedules.map(s=>s.updatedAt),...Object.values(data.tombstones),...Object.values(data.scheduleTombstones)];
+  const stamps = [...data.notes.map(n=>n.createdAt),...data.payments.map(p=>p.updatedAt),...data.entries.map(e=>e.updatedAt),...data.schedules.map(s=>s.updatedAt),...Object.values(data.tombstones),...Object.values(data.scheduleTombstones)];
   const latest = stamps.reduce((n,s)=>Math.max(n,Date.parse(s)),0);
   return new Date(Math.max(Date.now(),latest+1)).toISOString();
 }
@@ -281,7 +281,7 @@ function renderAverages(){
 }
 $('average-period').addEventListener('change',renderAverages);
 $('salary-year').addEventListener('input',renderAverages);
-function render(){renderCalendar();renderEntries();renderSchedule();renderDaily();renderAverages();renderPayments();}
+function render(){renderCalendar();renderEntries();renderSchedule();renderDaily();renderAverages();renderPayments();renderNotes();}
 function savePayment(date, changes) {
   const prior=data.payments.find(p=>p.date===date) ?? {date,manual:false,paidAt:null};
   const payment=validatePayment({...prior,...changes,updatedAt:timestamp()});
@@ -316,7 +316,7 @@ setInterval(renderPayments,60000);
 function download(content,type,name){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 $('export-json').addEventListener('click',()=>{
   if(blockedStorage&&rawStorage){download(rawStorage,'application/json',`rvu-daily-recovery-${localDate()}.json`);return;}
-  download(JSON.stringify({...data,exportedAt:new Date().toISOString()},null,2),'application/json',`rvu-daily-backup-${localDate()}.json`);$('backup-status').textContent=`Exported ${data.entries.length} saved entries and ${data.schedules.length} daily schedules, including payment tracking. Keep this file to restore or transfer phones.`;
+  download(JSON.stringify({...data,exportedAt:new Date().toISOString()},null,2),'application/json',`rvu-daily-backup-${localDate()}.json`);$('backup-status').textContent=`Exported ${data.entries.length} saved entries and ${data.schedules.length} daily schedules, including payment tracking and ${data.notes.length} notes. Keep this file to restore or transfer phones.`;
 });
 $('export-original').addEventListener('click',()=>{const original=localStorage.getItem(RECOVERY_KEY);if(original)download(original,'application/json',`rvu-daily-before-wrvu-update.json`);});
 $('export-csv').addEventListener('click',()=>{const rows=analyzeActivity(data.entries,data.schedules).rows;download('Date,Scheduled patients,Scheduled doubles,Scheduled procedures,Completed patients,Completed procedures,Completed colonoscopies,Completed doubles,Completed EGDs,Work RVUs\r\n'+rows.map(r=>[r.date,r.scheduledPatients,r.scheduledDoubles,r.scheduledProcedures,r.cases,r.completedProcedures,r.colon,r.doubles,r.egd,formatRVU(r.units)].join(',')).join('\r\n'),'text/csv',`rvu-daily-totals-${localDate()}.csv`);$('backup-status').textContent='Daily totals and schedules exported. Use the JSON backup for importing.';});
@@ -324,21 +324,21 @@ $('import-json').addEventListener('click',()=>$('import-file').click());
 $('import-file').addEventListener('change',async event=>{
   const file=event.target.files?.[0];event.target.value='';if(!file)return;
   try { if(file.size>10*1024*1024)throw new Error('Backup is too large (maximum 10 MB).');pendingImport=parseBackup(await file.text());const result=mergeData(data,pendingImport);const days=analyzeActivity(result.entries,result.schedules).days;
-    $('import-summary').textContent=`This backup includes ${pendingImport.payments.length} payment records, ${pendingImport.entries.length} saved entries and ${pendingImport.schedules.length} daily schedules. After merging: ${result.entries.length} entries and ${result.schedules.length} schedules across ${days} tracked days.`;$('import-dialog').showModal();
+    $('import-summary').textContent=`This backup includes ${pendingImport.notes.length} notes, ${pendingImport.payments.length} payment records, ${pendingImport.entries.length} saved entries and ${pendingImport.schedules.length} daily schedules. After merging: ${result.entries.length} entries and ${result.schedules.length} schedules across ${days} tracked days.`;$('import-dialog').showModal();
   } catch(error){pendingImport=null;$('backup-status').textContent=error.message;}
 });
 $('cancel-import').addEventListener('click',()=>{pendingImport=null;$('import-dialog').close();});
-$('confirm-import').addEventListener('click',()=>{if(!pendingImport)return;const next=mergeData(data,pendingImport);if(saveData(next)){$('backup-status').textContent=`Import complete: ${data.entries.length} entries and ${data.schedules.length} daily schedules, including payment tracking.`;pendingImport=null;$('import-dialog').close();toast('Backup merged.');}});
+$('confirm-import').addEventListener('click',()=>{if(!pendingImport)return;const next=mergeData(data,pendingImport);if(saveData(next)){$('backup-status').textContent=`Import complete: ${data.entries.length} entries and ${data.schedules.length} daily schedules, including payment tracking and ${data.notes.length} notes.`;pendingImport=null;$('import-dialog').close();toast('Backup merged.');}});
 $('settings-open').addEventListener('click',()=>$('settings-dialog').showModal());$('settings-close').addEventListener('click',()=>$('settings-dialog').close());
 const rateContainer=$('rates-table'),rateTable=document.createElement('table');rateTable.innerHTML='<thead><tr><th>Procedure</th><th>CPT</th><th>wRVUs</th></tr></thead>';const rateBody=document.createElement('tbody');
 for(const side of ['colon','egd'])for(const key of ['diagnostic',...TECHNIQUES]){const row=document.createElement('tr');for(const text of [`${LABELS[side]} · ${LABELS[key]}`,RATES[side][key].code,formatRVU(RATES[side][key].units)]){const cell=document.createElement('td');cell.textContent=text;row.append(cell);}rateBody.append(row);}rateTable.append(rateBody);rateContainer.append(rateTable);
 function considerUpdate(){
-  if(reloadNeeded){if(dirty||scheduleDirty||paymentDirty||editId||pendingImport){$('update-notice').hidden=false;return;}if(!reloading){reloading=true;location.reload();}return;}
+  if(reloadNeeded){if(dirty||scheduleDirty||paymentDirty||noteDirty||editId||pendingImport){$('update-notice').hidden=false;return;}if(!reloading){reloading=true;location.reload();}return;}
   if(!waitingWorker)return;
-  if(dirty||scheduleDirty||paymentDirty||editId||pendingImport){$('update-notice').hidden=false;return;}
+  if(dirty||scheduleDirty||paymentDirty||noteDirty||editId||pendingImport){$('update-notice').hidden=false;return;}
   waitingWorker.postMessage({type:'SKIP_WAITING'});
 }
-$('apply-update').addEventListener('click',()=>{if((dirty||scheduleDirty||paymentDirty||editId||pendingImport)&&!confirm('Apply the update? Saved entries are safe, but your unsaved form or pending import will be cleared.'))return;if(reloadNeeded){location.reload();return;}waitingWorker?.postMessage({type:'SKIP_WAITING'});});
+$('apply-update').addEventListener('click',()=>{if((dirty||scheduleDirty||paymentDirty||noteDirty||editId||pendingImport)&&!confirm('Apply the update? Saved entries are safe, but your unsaved form or pending import will be cleared.'))return;if(reloadNeeded){location.reload();return;}waitingWorker?.postMessage({type:'SKIP_WAITING'});});
 if('serviceWorker'in navigator){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadController){hadController=true;return;}reloadNeeded=true;considerUpdate();});
   navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
@@ -354,3 +354,21 @@ $('install-app').addEventListener('click',async()=>{await installPrompt?.prompt(
 window.addEventListener('appinstalled',()=>{$('install-app').hidden=true;});
 render();renderForm();
 
+
+function renderNotes() {
+  $('notes-count').textContent=data.notes.length;
+  const list=$('saved-notes');list.replaceChildren();
+  if(!data.notes.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='No saved notes yet.';list.append(empty);}
+  for(const note of [...data.notes].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))){
+    const article=document.createElement('article'),time=document.createElement('time'),body=document.createElement('p');
+    article.className='saved-note';time.dateTime=note.createdAt;time.textContent=new Date(note.createdAt).toLocaleString('en-US',{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    body.textContent=note.text;article.append(time,body);list.append(article);
+  }
+}
+$('note-text').addEventListener('input',()=>{noteDirty=!!$('note-text').value;});
+$('note-form').addEventListener('submit',event=>{
+  event.preventDefault();const text=$('note-text').value.trim();if(!text)return;
+  if(saveData({...data,notes:[...data.notes,{id:newId(),text,createdAt:timestamp()}]})){
+    $('note-text').value='';noteDirty=false;toast('Note saved.');considerUpdate();
+  }
+});

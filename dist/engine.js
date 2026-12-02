@@ -1,6 +1,6 @@
 export const RULE_VERSION = '2026-work-rvu-v2';
 export const LEGACY_RULE_VERSION = '2026-custom-50-v1';
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const STORAGE_KEY = 'rvu-daily-v1';
 export const RECOVERY_KEY = 'rvu-daily-before-work-rvu-v2';
 export const RATES = Object.freeze({
@@ -47,7 +47,7 @@ export function validateEntry(e) {
 export function parseBackup(text) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('Choose a valid RVU Daily JSON backup.'); }
-  if (data?.app !== 'rvu-daily' || ![1,2,3,SCHEMA_VERSION].includes(data?.schemaVersion) || !Array.isArray(data.entries) || data.entries.length > 50000) throw new Error('This is not a supported RVU Daily backup.');
+  if (data?.app !== 'rvu-daily' || ![1,2,3,4,SCHEMA_VERSION].includes(data?.schemaVersion) || !Array.isArray(data.entries) || data.entries.length > 50000) throw new Error('This is not a supported RVU Daily backup.');
   const entries = data.entries.map(validateEntry);
   if (new Set(entries.map(e => e.id)).size !== entries.length) throw new Error('Backup contains duplicate entry IDs.');
   const tombstones = data.tombstones ?? {};
@@ -64,7 +64,11 @@ export function parseBackup(text) {
   if (!Array.isArray(payments) || payments.length > 50000) throw new Error('Invalid payment tracker in backup.');
   const checkedPayments = payments.map(validatePayment);
   if (new Set(checkedPayments.map(p=>p.date)).size !== checkedPayments.length) throw new Error('Duplicate payment dates in backup.');
-  return { app:'rvu-daily', schemaVersion:SCHEMA_VERSION, payments:checkedPayments, entries, tombstones:{...tombstones}, schedules:checkedSchedules, scheduleTombstones:{...scheduleTombstones} };
+  const notes = data.schemaVersion < 5 ? [] : data.notes;
+  if (!Array.isArray(notes) || notes.length > 50000) throw new Error('Invalid notes in backup.');
+  const checkedNotes = notes.map(validateNote);
+  if (new Set(checkedNotes.map(n=>n.id)).size !== checkedNotes.length) throw new Error('Duplicate note IDs in backup.');
+  return { app:'rvu-daily', schemaVersion:SCHEMA_VERSION, notes:checkedNotes, payments:checkedPayments, entries, tombstones:{...tombstones}, schedules:checkedSchedules, scheduleTombstones:{...scheduleTombstones} };
 }
 export function mergeData(current, incoming) {
   const tombstones = Object.assign(Object.create(null), current.tombstones);
@@ -79,7 +83,9 @@ export function mergeData(current, incoming) {
   for (const [date,s] of schedules) if (scheduleTombstones[date] && Date.parse(scheduleTombstones[date]) >= Date.parse(s.updatedAt)) schedules.delete(date);
   const payments = new Map((current.payments ?? []).map(p=>[p.date,p]));
   for(const p of incoming.payments ?? []) if(!payments.has(p.date) || Date.parse(p.updatedAt)>Date.parse(payments.get(p.date).updatedAt)) payments.set(p.date,p);
-  return { app:'rvu-daily', schemaVersion:SCHEMA_VERSION, payments:[...payments.values()], entries:[...map.values()], tombstones, schedules:[...schedules.values()], scheduleTombstones };
+  const notes = new Map((current.notes ?? []).map(n=>[n.id,n]));
+  for (const n of incoming.notes ?? []) if (!notes.has(n.id)) notes.set(n.id,n);
+  return { app:'rvu-daily', schemaVersion:SCHEMA_VERSION, notes:[...notes.values()], payments:[...payments.values()], entries:[...map.values()], tombstones, schedules:[...schedules.values()], scheduleTombstones };
 }
 export function scheduledProcedures(patients, doubles) {
   if (!Number.isInteger(patients) || patients < 0 || patients > 1000) throw new Error('Scheduled patients must be a whole number from 0 to 1,000.');
@@ -167,4 +173,9 @@ export function summarizeCMSStyle(entries, month='') {
   const days=new Set(included.map(e=>e.date)).size;
   const units=included.reduce((sum,e)=>sum+calculateCMSStyle(e).totalUnits,0);
   return {units,days,averageUnits:days?units/days:0};
+}
+
+export function validateNote(n) {
+  if (!n || typeof n.id !== 'string' || !/^[\w-]{1,100}$/.test(n.id) || typeof n.text !== 'string' || !n.text.trim() || n.text.length > 10000 || typeof n.createdAt !== 'string' || !Number.isFinite(Date.parse(n.createdAt))) throw new Error('Invalid note in backup.');
+  return {id:n.id,text:n.text,createdAt:n.createdAt};
 }
