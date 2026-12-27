@@ -186,3 +186,20 @@ export function validateNote(n) {
   if (!n || typeof n.id !== 'string' || !/^[\w-]{1,100}$/.test(n.id) || typeof n.text !== 'string' || !n.text.trim() || n.text.length > 10000 || typeof n.createdAt !== 'string' || !Number.isFinite(Date.parse(n.createdAt))) throw new Error('Invalid note in backup.');
   return {id:n.id,text:n.text,createdAt:n.createdAt};
 }
+
+// A schedule describes the entire date. Case-only dates follow the Journal default.
+// Recalculate Combined from all source records, including dates without a location.
+export function analyzeLocations(data, {month = '', through = ''} = {}) {
+  const included = ({date}) => date.startsWith(month) && (!through || date <= through);
+  const entries = data.entries.filter(included);
+  const schedules = data.schedules.filter(included);
+  const locations = new Map(schedules.map(s => [s.date,s.location]));
+  const locationFor = date => locations.get(date) ?? scheduleLocation(date);
+  return ['NOG','Sheffield','Combined'].map(name => {
+    const belongs = row => name === 'Combined' || locationFor(row.date) === name;
+    const cases = entries.filter(belongs);
+    const activity = analyzeActivity(cases,schedules.filter(belongs));
+    for (const day of activity.rows) day.location = locationFor(day.date);
+    return {name, activity, summary:summarize(cases), adjusted:summarizeCMSStyle(cases)};
+  });
+}

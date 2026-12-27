@@ -31,3 +31,26 @@
 .location-picker button{min-height:44px}
 .location-picker button[aria-pressed=true]{background:var(--green);color:#fff}
 .location-picker button[aria-pressed=true]::before{content:"✓" / "";margin-right:6px}
+
+.comparison-panel{margin:20px 0}
+.comparison{table-layout:fixed;white-space:normal;font-variant-numeric:tabular-nums}
+.comparison th,.comparison td{padding:11px 6px;text-align:right;font-size:14px;letter-spacing:normal;text-transform:none}
+.comparison th:first-child{text-align:left;width:31%}
+.comparison tbody th{font-weight:500;color:var(--green)}
+.comparison thead th,.comparison .group th{font-weight:650;font-size:12px}
+.comparison .group th{background:#f4f6f2;text-align:left}
+.comparison .highlight{background:var(--mint);color:var(--green);font-weight:650}
+.comparison small{display:block;margin-top:4px;color:#526e5e;font-weight:400}
+.trend-panel .type-picker{margin:16px 0}
+.trend{overflow-x:auto}
+.trend .bar-column{min-width:36px}
+.trend .bar small,.trend .bar-column>span{font-size:10px}
+@media(max-width:600px){
+  #averages-view .panel:has(.comparison){padding:16px 12px}
+  .comparison th,.comparison td,.comparison thead th,.comparison .group th{padding:10px 2px;font-size:clamp(10px,3vw,13px)}
+  .comparison th:first-child{width:29%}
+  .comparison small{font-size:10px}
+}
+.comparison thead th{color:#45645a}
+#average-equation{margin:20px 0 12px}
+.comparison-panel h3{margin:20px 0 8px}

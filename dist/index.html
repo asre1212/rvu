@@ -61,28 +61,18 @@
       <section id="averages-view" hidden aria-label="Analysis">
         <div class="section-title averages-heading"><div><span class="eyebrow">YOUR PACE</span><h1>Every logged day counts.</h1></div><label class="period-label">Period<select id="average-period"><option value="month">Selected month</option><option value="all">All time</option></select></label></div>
         <p class="muted" id="average-period-label"></p>
-        <div class="stats"><div class="stat primary-stat"><span>Average wRVUs / day</span><strong id="average-value">—</strong><small>Only days with completed cases</small></div><div class="stat"><span>Total wRVUs</span><strong id="average-total">0.00</strong><small id="average-cases">0 completed patient encounters</small></div><div class="stat"><span>Completed-case days</span><strong id="average-days">0</strong><small>Through today</small></div></div>
-        <section class="panel compensation-panel" aria-labelledby="compensation-heading">
-          <div class="panel-top"><h2 id="compensation-heading">Compensation estimates</h2></div>
-          <p id="compensation-basis" class="muted table-note"></p>
-          <table aria-label="Estimated daily compensation by work RVU rate"><thead><tr><th scope="col">Rate per wRVU</th><th scope="col">Estimated per day</th></tr></thead><tbody>
-            <tr><td>$60</td><td id="compensation-60">—</td></tr>
-            <tr><td>$65</td><td id="compensation-65">—</td></tr>
-            <tr><td>$70</td><td id="compensation-70">—</td></tr>
-          </tbody></table>
-          <p class="muted compensation-note">Average daily wRVUs × rate. Gross estimates before taxes or employer adjustments; amounts use the unrounded average.</p>
-          <table class="fixed-rate-table" aria-label="Estimated pay per work RVU at a fixed daily rate"><thead><tr><th scope="col">Daily rate</th><th scope="col">Estimated per wRVU</th></tr></thead><tbody>
-            <tr><td>$3,500</td><td id="compensation-per-wrvu">—</td></tr>
-          </tbody></table>
-          <p class="muted compensation-note">$3,500 ÷ average daily wRVUs for this period. Uses the unrounded average; no estimate when average wRVUs are zero or unavailable.</p>
+        <p class="muted" id="location-status" role="status"></p>
+        <section class="panel comparison-panel">
+          <h2>Work RVUs</h2>
+          <p class="muted table-note">Averages use completed-case days. Combined includes every location.</p>
+          <table class="comparison" id="work-comparison" aria-label="Work RVUs by location"></table>
         </section>
-        <section class="panel compensation-panel" aria-labelledby="cms-heading">
-          <div class="panel-top"><h2 id="cms-heading">CMS-style adjusted comparison</h2></div>
-          <p id="cms-basis" class="muted table-note"></p>
-          <table class="cms-table" aria-label="Full and CMS-style adjusted work-unit comparison">
-            <thead><tr><th scope="col">Measure</th><th scope="col">Full wRVUs</th><th scope="col">Adjusted estimate</th></tr></thead>
-            <tbody><tr><th scope="row">Total work units</th><td id="cms-full-total">—</td><td id="cms-adjusted-total">—</td></tr><tr><th scope="row">Average work units / day</th><td id="cms-full-average">—</td><td id="cms-adjusted-average">—</td></tr><tr><th scope="row">Daily estimate at $60 / unit</th><td id="cms-full-60">—</td><td id="cms-adjusted-60">—</td></tr><tr><th scope="row">Daily estimate at $65 / unit</th><td id="cms-full-65">—</td><td id="cms-adjusted-65">—</td></tr><tr><th scope="row">Daily estimate at $70 / unit</th><td id="cms-full-70">—</td><td id="cms-adjusted-70">—</td></tr><tr><th scope="row">$/unit at $3,500 / day</th><td id="cms-full-rate">—</td><td id="cms-adjusted-rate">—</td></tr></tbody>
-          </table>
+        <section class="panel comparison-panel compensation-panel">
+          <h2>Compensation estimates</h2>
+          <p class="muted table-note">Daily pay uses the unrounded average × rate. The fixed daily rate uses $3,500 ÷ average daily units.</p>
+          <table class="comparison" id="pay-comparison" aria-label="Full and CMS-style compensation by location"></table>
+          <p class="muted compensation-note">Gross estimates before taxes or employer adjustments.</p>
+          <h3>CMS-style adjusted comparison</h3>
           <p class="muted compensation-note">Work-only estimate: subtract the diagnostic base for each additional technique within each scope (colon 3.18; EGD 2.04). For a combined EGD/colon, apply 100% to the higher adjusted family and 50% to the other. Reductions apply per patient, never across different patients.</p>
           <p class="muted compensation-note">This scenario ranks by work units. CMS actually ranks by fee-schedule allowances, including practice expense, malpractice and geographic adjustments; actual ranking and payment can differ. These are not Medicare payment amounts or confirmed employer compensation credits. Separate lesions/sites are assumed as entered.</p>
           <p class="muted compensation-note"><a href="https://med.noridianmedicare.com/web/jfb/specialties/surgery/minor-surgery-and-endoscopies" target="_blank" rel="noreferrer">CMS contractor rules</a> · <a href="https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/clm104c12.pdf" target="_blank" rel="noreferrer">CMS manual §40.6</a></p>
@@ -91,18 +81,8 @@
           <div class="panel-top"><h2 id="salary-heading">Annualized salary</h2><label class="salary-year-label" for="salary-year">Year<input id="salary-year" type="number" min="2021" max="2100" step="1" inputmode="numeric" aria-describedby="salary-error"></label></div>
           <p id="salary-error" class="field-error" role="status"></p>
           <div id="salary-results" aria-live="polite">
-            <p id="salary-basis" class="muted table-note"></p>
-            <table class="cms-table salary-table" aria-label="Annual salary: full and CMS-style adjusted RVUs">
-              <thead><tr><th scope="col">Annual model</th><th scope="col">Full wRVUs</th><th scope="col">CMS-style adjusted</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Average RVUs / day</th><td id="salary-full-average">—</td><td id="salary-adjusted-average">—</td></tr>
-                <tr><th scope="row">Projected annual RVUs</th><td id="salary-full-annual">—</td><td id="salary-adjusted-annual">—</td></tr>
-                <tr><th scope="row">RVUs above 8,000</th><td id="salary-full-excess">—</td><td id="salary-adjusted-excess">—</td></tr>
-                <tr><th scope="row">Base salary</th><td>$520,000</td><td>$520,000</td></tr>
-                <tr><th scope="row">Incentive at $63 / RVU</th><td id="salary-full-bonus">—</td><td id="salary-adjusted-bonus">—</td></tr>
-                <tr class="salary-total"><th scope="row">Annual salary</th><td id="salary-full-total">—</td><td id="salary-adjusted-total">—</td></tr>
-              </tbody>
-            </table>
+            <p class="muted table-note">Each location models a full year at its own pace. Combined uses all completed-case days and applies the base, Friday credits and threshold once. These are alternative projections. Do not add them together.</p>
+            <table class="comparison" id="salary-comparison" aria-label="Annual salary by location"></table>
             <p id="salary-calendar" class="muted compensation-note"></p>
             <p id="salary-equation" class="muted compensation-note"></p>
             <p class="muted compensation-note">Salary = $520,000 + $63 × RVUs above 8,000; no reduction below the threshold. The fifth weekday is Friday, at 30 RVUs in both scenarios. Four vacation weeks remove 16 Mon–Thu days and 4 Fridays, in addition to holidays. Weekends, holidays and vacation generate zero RVUs.</p>
@@ -115,24 +95,25 @@
         </section>
         <section class="panel activity-panel" aria-labelledby="activity-heading">
           <div class="panel-top"><h2 id="activity-heading">Patients & procedures per day</h2></div>
-          <p class="muted table-note">Daily averages for the selected period, with total counts below.</p>
-          <table class="activity-table" aria-label="Scheduled and completed daily patient and procedure averages">
-            <thead><tr><th scope="col">Measure</th><th scope="col">Scheduled</th><th scope="col">Completed</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Patients</th><td><strong id="average-scheduled-patients">—</strong><small id="average-scheduled-patients-detail">No data yet</small></td><td><strong id="average-completed-patients">—</strong><small id="average-completed-patients-detail">No data yet</small></td></tr>
-              <tr><th scope="row">Total procedures</th><td><strong id="average-scheduled">—</strong><small id="average-scheduled-detail">No data yet</small></td><td><strong id="average-completed">—</strong><small id="average-completed-detail">No data yet</small></td></tr>
-              <tr><th scope="row">Doubles</th><td><strong id="average-scheduled-doubles">—</strong><small id="average-scheduled-doubles-detail">No data yet</small></td><td><strong id="average-doubles">—</strong><small id="average-doubles-detail">No data yet</small></td></tr>
-              <tr><th scope="row">Colonoscopies</th><td class="muted">Not tracked</td><td><strong id="average-colon">—</strong><small id="average-colon-detail">No data yet</small></td></tr>
-              <tr><th scope="row">EGDs</th><td class="muted">Not tracked</td><td><strong id="average-egd">—</strong><small id="average-egd-detail">No data yet</small></td></tr>
-            </tbody>
-          </table>
+          <p class="muted table-note">Daily averages with totals ÷ days underneath.</p>
+          <table class="comparison" id="activity-comparison" aria-label="Scheduled and completed averages by location"></table>
           <p class="muted analysis-note">A double counts as one patient and two total procedures: one colonoscopy and one EGD. Scheduled colonoscopy and EGD counts are not collected separately. Completed averages use days with a saved case or schedule through today, including scheduled days with zero completed cases. Scheduled averages use only days with a saved schedule. Future dates and blank calendar days are excluded.</p>
         </section>
-        <section class="panel trend-panel"><div class="panel-top"><h2>Daily rhythm</h2><span class="muted">Most recent 14 logged days</span></div><div id="trend" class="trend"></div></section>
-        <section class="panel"><div class="panel-top"><h2>Included days</h2><span id="average-equation" class="muted"></span></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Patients scheduled</th><th>Doubles scheduled</th><th>Procedures scheduled</th><th>Procedures completed</th><th>Colonoscopies</th><th>Doubles completed</th><th>EGDs</th><th>wRVUs</th></tr></thead><tbody id="average-table"></tbody></table></div></section>
+        <section class="panel trend-panel">
+          <h2>Daily rhythm & included days</h2>
+          <div class="type-picker location-picker" role="group" aria-label="Location for chart and included days">
+            <button type="button" data-scope="NOG" aria-pressed="false">NOG</button>
+            <button type="button" data-scope="Sheffield" aria-pressed="false">Sheffield</button>
+            <button type="button" data-scope="Combined" aria-pressed="true">Combined</button>
+          </div>
+          <p class="muted">Most recent 14 completed-case days · wRVUs</p>
+          <div id="trend" class="trend"></div>
+          <p id="average-equation" class="muted" role="status"></p>
+          <div class="table-scroll"><table><thead><tr><th>Date</th><th>Location</th><th>Patients scheduled</th><th>Doubles scheduled</th><th>Procedures scheduled</th><th>Procedures completed</th><th>Colonoscopies</th><th>Doubles completed</th><th>EGDs</th><th>wRVUs</th></tr></thead><tbody id="average-table"></tbody></table></div>
+        </section>
         <details id="analysis-notes" class="panel notes-panel">
           <summary>Notes <span id="notes-count" class="badge">0</span></summary>
-          <p class="muted table-note">Saved on this device and included in JSON backups. Notes stay here across analysis periods.</p>
+          <p class="muted table-note">Saved on this device and included in JSON backups. Notes are shared across periods and locations.</p>
           <form id="note-form">
             <label for="note-text">New note</label>
             <textarea id="note-text" rows="4" maxlength="10000" placeholder="Type a note…" required></textarea>
@@ -152,7 +133,7 @@
         </section>
       </section>
     </main>
-    <footer>Saved on your device <span>·</span> 2026 work RVUs · Full code values <span>·</span> <span id="app-version">v1.5.0</span></footer>
+    <footer>Saved on your device <span>·</span> 2026 work RVUs · Full code values <span>·</span> <span id="app-version">v1.6.0</span></footer>
   </div>
   <dialog id="settings-dialog"><div class="dialog-header"><h2>Rules & backup</h2><button id="settings-close" class="icon-button" aria-label="Close settings">×</button></div><div class="dialog-content">
     <section><h3>Work RVU rules</h3><p>2026 work RVUs for completed EGD and colonoscopy, before any employer-specific adjustments.</p><ul><li>Count each separately reportable code at <strong>100% of its work RVUs</strong>. EGD + colonoscopy are added in full. No 50% payment cuts or diagnostic-base subtraction.</li><li>For a single lesion, select only the final technique: snare includes its biopsy, and EMR includes its biopsy/snare. Do not select component techniques for that same lesion.</li><li>Selecting multiple techniques means they were performed on <strong>separate lesions/sites</strong> and are independently reportable. They count automatically, with no extra confirmation. Modifier 59/XS may be required for distinct services; it does not change the published work-RVU value.</li><li>One code per technique per scope, even for multiple biopsies or polyps. Diagnostic work is already included in a therapeutic code. “Cases” means identical patient encounters, not lesions.</li><li>Select upper and lower techniques independently. Biopsies in both scopes count once in each scope.</li><li>Averages = total work RVUs ÷ dates with saved entries. Empty dates are excluded.</li></ul><p class="note">Cold forceps only; hot forceps use different codes. These are full work-RVU values, not a claim or payment estimate. Incomplete procedures, screening HCPCS codes, sedation and other interventions are outside this quick-entry model.</p><p class="note">Older entries are recalculated with full work RVUs. Multiple techniques in existing entries are also treated as separate lesions/sites, as requested. Your entries, dates and case counts are preserved; a pre-update backup is kept on this device.</p><details><summary>2026 rates & sources</summary><div id="rates-table"></div><p><a href="https://www.cms.gov/medicare/payment/fee-schedules/physician/pfs-relative-value-files/rvu26d" target="_blank" rel="noreferrer">CMS October 2026 work RVU file</a><br><a href="https://www.cms.gov/files/document/06-chapter6-ncci-medicare-policy-manual-2026-final.pdf" target="_blank" rel="noreferrer">CMS 2026 NCCI digestive-system rules</a><br><a href="https://www.cms.gov/medicare-coverage-database/view/article.aspx?articleId=53399" target="_blank" rel="noreferrer">CMS separate-lesion guidance</a><br><a href="https://www.asge.org/docs/default-source/education/Technology_Reviews/doc-endoscopic_mucosal_resection_aip.pdf" target="_blank" rel="noreferrer">ASGE EMR component bundling</a></p></details></section>

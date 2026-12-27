@@ -2,6 +2,12 @@
 
 A small, local-first, installable PWA for GI work RVU tracking. Source lives in **asre1212/rvu**.
 
+## Analysis by location (v1.6.0)
+
+Analysis compares NOG, Sheffield and Combined for the selected month or all time through today. Cases follow the schedule for their date. Missing locations default to NOG in 2026. All other unassigned dates are labeled and included in Combined only. The buttons above Daily rhythm also filter Included days. Notes are shared.
+
+Combined uses the original records and day counts for each metric. Each salary column models a separate full year at that pace. The Combined column applies the base, Friday credit and incentive threshold once. Never add the annual projections together.
+
 ## Daily location (v1.5.0)
 
 Choose NOG or Sheffield in the Journal and save the schedule. The update and older JSON imports fill missing 2026 schedule locations with NOG. Dates with cases alone use the same 2026 default without creating a schedule. For other years choose a location when saving. Schema 6 JSON backups and daily CSV exports include location.

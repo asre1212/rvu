@@ -1,4 +1,4 @@
-import { RATES, RULE_VERSION, SCHEMA_VERSION, STORAGE_KEY, RECOVERY_KEY, TECHNIQUES, LABELS, validateEntry, validateSchedule, scheduleLocation, scheduledProcedures, analyzeActivity, calculate, formatRVU, parseBackup, mergeData, summarize, summarizeCMSStyle, validDate, paymentRows, validatePayment } from './engine.js';
+import { RATES, RULE_VERSION, SCHEMA_VERSION, STORAGE_KEY, RECOVERY_KEY, TECHNIQUES, LABELS, validateEntry, validateSchedule, scheduleLocation, scheduledProcedures, analyzeActivity, calculate, formatRVU, parseBackup, mergeData, analyzeLocations, validDate, paymentRows, validatePayment } from './engine.js';
 import { annualSalary } from './salary.js';
 window.backup = TrackerBackup.setup({id:'rvu', validate: value => Boolean(parseBackup(JSON.stringify(value))), read: () => JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'), write: value => localStorage.setItem(STORAGE_KEY,JSON.stringify(parseBackup(JSON.stringify(value))))});
 const $ = id => document.getElementById(id);
@@ -228,36 +228,55 @@ function renderEntries(){
 }
 function renderRows(id,rows,detailed=false){
   const body=$(id);body.replaceChildren();
-  if(!rows.length){body.innerHTML=`<tr class="table-empty"><td colspan="${detailed?9:4}">No saved days in this period yet.</td></tr>`;return;}
+  if(!rows.length){body.innerHTML=`<tr class="table-empty"><td colspan="${detailed?10:4}">No saved days in this period yet.</td></tr>`;return;}
   rows.forEach(row=>{
     const tr=document.createElement('tr'),date=document.createElement('td'),button=document.createElement('button');button.className='text-button';button.textContent=dateLabel(row.date,{month:'short',day:'numeric',year:'numeric'});
     button.addEventListener('click',()=>{if(pickDate(row.date)){setTab('journal');window.scrollTo({top:0,behavior:'smooth'});}});date.append(button);tr.append(date);
-    const values=detailed?[row.scheduledPatients,row.scheduledDoubles,row.scheduledProcedures,row.completedProcedures,row.colon,row.doubles,row.egd,formatRVU(row.units)]:[row.scheduledProcedures,row.completedProcedures,formatRVU(row.units)];
+    const values=detailed?[row.location ?? 'Unassigned',row.scheduledPatients,row.scheduledDoubles,row.scheduledProcedures,row.completedProcedures,row.colon,row.doubles,row.egd,formatRVU(row.units)]:[row.scheduledProcedures,row.completedProcedures,formatRVU(row.units)];
     for(const value of values){const td=document.createElement('td');td.textContent=value??'—';tr.append(td);}body.append(tr);
   });
 }
 function renderDaily(){ $('daily-month').textContent=monthLabel();renderRows('daily-totals',analyzeActivity(data.entries,data.schedules,{month}).rows); }
-function renderSalary(summary, adjusted) {
+// Only fixed labels and formatted numbers enter these comparison tables.
+function comparison(id, groups, heading, rows) {
+  const header = groups.map(g=>`<th scope="col">${g.name}</th>`).join('');
+  const body = rows.map(([label, read, highlight])=>{
+    if (!read) return `<tr class="group"><th colspan="4">${label}</th></tr>`;
+    const cells = groups.map(g=>`<td>${read(g) ?? '—'}</td>`).join('');
+    return `<tr class="${highlight?'highlight':''}"><th scope="row">${label}</th>${cells}</tr>`;
+  }).join('');
+  $(id).innerHTML = `<thead><tr><th scope="col">${heading}</th>${header}</tr></thead><tbody>${body}</tbody>`;
+}
+const models = [['summary','Full wRVUs'],['adjusted','CMS-style adjusted']];
+function renderSalary(groups) {
   const year = Number($('salary-year').value);
   const valid = $('salary-year').value.trim() !== '' && Number.isInteger(year) && year >= 2021 && year <= 2100;
   $('salary-year').setAttribute('aria-invalid', String(!valid));
   $('salary-error').textContent = valid ? '' : 'Choose a year from 2021 to 2100.';
   $('salary-results').hidden = !valid;
   if (!valid) return;
-  const full = annualSalary(summary.days ? summary.averageUnits / 10000 : null, year);
-  const cms = annualSalary(adjusted.days ? adjusted.averageUnits / 10000 : null, year);
+  const projections = groups.map(group=>{
+    const result = {name:group.name};
+    for (const [key] of models) {
+      const {days,averageUnits} = group[key];
+      result[key] = annualSalary(days ? averageUnits / 10000 : null,year);
+    }
+    return result;
+  });
+  const full = projections[0].summary;
   const calendar = full.calendar;
-  $('salary-basis').textContent = summary.days
-    ? `Uses this period’s ${summary.days} completed-case day${summary.days === 1 ? '' : 's'} and unrounded daily averages.`
-    : 'Add completed cases in this period to see annual salary estimates.';
+  comparison('salary-comparison',projections,'Annual model',models.flatMap(([key,label])=>[
+    [label],
+    ...[
+      ['RVUs / day','averageRVUs',annualRVUs],
+      ['Annual RVUs','annualRVUs',annualRVUs],
+      ['Above 8,000','excessRVUs',annualRVUs],
+      ['Incentive','bonus',annualDollars],
+      ['Annual salary','salary',annualDollars]
+    ].map(([title,field,format])=>[title,g=>g[key][field]===null?null:format.format(g[key][field]),field==='salary'])
+  ]));
   $('salary-calendar').textContent = `${year}: ${calendar.weekdays} weekdays − ${calendar.holidays.length} observed holidays − ${calendar.vacationDays} vacation days = ${calendar.workdays} working days.`;
   $('salary-equation').textContent = `Annual RVUs = ${calendar.averageDays} Mon–Thu days × daily average + ${calendar.fridayDays} Fridays × 30 (${annualRVUs.format(full.fridayRVUs)} RVUs).`;
-  for (const [scenario, result] of [['full', full], ['adjusted', cms]]) {
-    for (const [id, value, formatter] of [
-      ['average', result.averageRVUs, annualRVUs], ['annual', result.annualRVUs, annualRVUs],
-      ['excess', result.excessRVUs, annualRVUs], ['bonus', result.bonus, annualDollars], ['total', result.salary, annualDollars]
-    ]) $('salary-' + scenario + '-' + id).textContent = value === null ? '—' : formatter.format(value);
-  }
   const list = $('salary-holidays'); list.replaceChildren();
   for (const holiday of calendar.holidays) {
     const item = document.createElement('li');
@@ -265,32 +284,58 @@ function renderSalary(summary, adjusted) {
     list.append(item);
   }
 }
+let detailScope = 'Combined';
+const scopeButtons = document.querySelectorAll('[data-scope]');
+for (const button of scopeButtons) button.addEventListener('click',()=>{
+  detailScope = button.dataset.scope;
+  renderAverages();
+});
 function renderAverages(){
   const selectedMonth=$('average-period').value==='month'?month:'',through=localDate();
-  const summary=summarize(data.entries.filter(e=>e.date<=through),selectedMonth),activity=analyzeActivity(data.entries,data.schedules,{month:selectedMonth,through});
+  const groups=analyzeLocations(data,{month:selectedMonth,through});
+  const combined=groups.find(g=>g.name==='Combined');
+  const unknown=combined.activity.rows.filter(r=>!r.location).length;
   $('average-period-label').textContent=`${selectedMonth?monthLabel():'All time'} · through ${dateLabel(through,{month:'short',day:'numeric',year:'numeric'})}`;
-  $('average-value').textContent=summary.days?formatRVU(summary.averageUnits):'—';$('average-total').textContent=formatRVU(summary.units);$('average-days').textContent=summary.days;$('average-cases').textContent=`${summary.cases} completed patient encounters`;
-  $('compensation-basis').textContent=summary.days?`Based on ${formatRVU(summary.averageUnits)} average wRVUs / day in this period.`:'Add completed cases to see daily estimates for this period.';
-  for(const rate of [60,65,70])$('compensation-'+rate).textContent=summary.days?dollars.format(summary.averageUnits/10000*rate):'—';
-  $('compensation-per-wrvu').textContent=summary.averageUnits>0?dollars.format(3500/(summary.averageUnits/10000)):'—';
-  const adjusted=summarizeCMSStyle(data.entries.filter(e=>e.date<=through),selectedMonth);
-  $('cms-basis').textContent=`${summary.days} completed-case days · same period as the full-wRVU average`;
-  for(const [id,fullValue,adjustedValue] of [
-    ['total',formatRVU(summary.units),formatRVU(adjusted.units)],
-    ['average',summary.days?formatRVU(summary.averageUnits):'—',adjusted.days?formatRVU(adjusted.averageUnits):'—'],
-    ...[60,65,70].map(rate=>[String(rate),summary.days?dollars.format(summary.averageUnits/10000*rate):'—',adjusted.days?dollars.format(adjusted.averageUnits/10000*rate):'—']),
-    ['rate',summary.averageUnits>0?dollars.format(3500/(summary.averageUnits/10000)):'—',adjusted.averageUnits>0?dollars.format(3500/(adjusted.averageUnits/10000)):'—']
-  ]){$('cms-full-'+id).textContent=fullValue;$('cms-adjusted-'+id).textContent=adjustedValue;}
-  renderSalary(summary, adjusted);
-  $('average-equation').textContent=`${activity.days} tracked day${activity.days===1?'':'s'} · ${activity.scheduleDays} with schedules`;renderRows('average-table',activity.rows,true);
-  for(const [id,key,scheduled] of [['scheduled-patients','scheduledPatients',true],['completed-patients','cases',false],['scheduled','scheduledProcedures',true],['completed','completedProcedures',false],['colon','colon',false],['doubles','doubles',false],['egd','egd',false],['scheduled-doubles','scheduledDoubles',true]]){
-    const count=scheduled?activity.scheduleDays:activity.days,value=activity.averages[key];
-    $('average-'+id).textContent=value===null?'—':value.toFixed(2);
-    $('average-'+id+'-detail').textContent=count?`${activity.totals[key]} ÷ ${count} ${scheduled?'schedule':'tracked'} day${count===1?'':'s'}`:'No data yet';
+  $('location-status').textContent=unknown
+    ? `${unknown} tracked ${unknown===1?'day has':'days have'} no location. Included in Combined only. Open a date below to assign a location.`
+    : 'A dash means there is no data for that measure.';
+  comparison('work-comparison',groups,'Measure',[
+    ['wRVUs / day',g=>g.summary.days?formatRVU(g.summary.averageUnits):null,true],
+    ['Total wRVUs',g=>g.summary.days?formatRVU(g.summary.units):null],
+    ['Case days',g=>g.summary.days || null],
+    ['Encounters',g=>g.summary.cases || null],
+    ['CMS-style adjusted'],
+    ['Units / day',g=>g.adjusted.days?formatRVU(g.adjusted.averageUnits):null,true],
+    ['Total units',g=>g.adjusted.days?formatRVU(g.adjusted.units):null]
+  ]);
+  comparison('pay-comparison',groups,'Daily pay',models.flatMap(([key,label])=>[
+    [label],
+    ...[60,65,70].map(rate=>[`$${rate} / unit`,g=>g[key].days?dollars.format(g[key].averageUnits/10000*rate):null]),
+    ['$/unit at $3,500/day',g=>g[key].averageUnits>0?dollars.format(3500/(g[key].averageUnits/10000)):null]
+  ]));
+  renderSalary(groups);
+  function activityRow(label,key){
+    return [label,({activity})=>{
+      const count=key.startsWith('scheduled')?activity.scheduleDays:activity.days;
+      return count?`${activity.averages[key].toFixed(2)}<small>${activity.totals[key]} ÷ ${count}</small>`:null;
+    }];
   }
+  comparison('activity-comparison',groups,'Per day',[
+    ['Scheduled · per schedule day'],
+    activityRow('Patients','scheduledPatients'),activityRow('Procedures','scheduledProcedures'),
+    activityRow('Doubles','scheduledDoubles'),
+    ['Completed · per tracked day'],
+    activityRow('Patients','cases'),activityRow('Procedures','completedProcedures'),
+    activityRow('Doubles','doubles'),activityRow('Colonoscopies','colon'),activityRow('EGDs','egd')
+  ]);
+  for(const button of scopeButtons) button.setAttribute('aria-pressed',button.dataset.scope===detailScope);
+  const {activity,summary}=groups.find(g=>g.name===detailScope);
+  $('average-equation').textContent=`${detailScope} · ${activity.days} tracked day${activity.days===1?'':'s'} · ${activity.scheduleDays} with schedules`;
+  renderRows('average-table',activity.rows,true);
   const trend=$('trend');trend.replaceChildren();const days=summary.rows.slice(0,14).reverse(),max=Math.max(1,...days.map(d=>d.units));
   if(!days.length){trend.innerHTML='<div class="empty-state">Your daily totals will appear here.</div>';return;}
   days.forEach(day=>{const column=document.createElement('div');column.className='bar-column';column.setAttribute('aria-label',`${day.date}: ${formatRVU(day.units)} wRVUs`);const track=document.createElement('div');track.className='bar-track';const bar=document.createElement('div');bar.className='bar';bar.style.height=`${day.units/max*100}%`;const value=document.createElement('small');value.textContent=formatRVU(day.units);bar.append(value);track.append(bar);const date=document.createElement('span');date.textContent=dateLabel(day.date,{month:'numeric',day:'numeric'});column.append(track,date);trend.append(column);});
+  trend.scrollLeft=trend.scrollWidth;
 }
 $('average-period').addEventListener('change',renderAverages);
 $('salary-year').addEventListener('input',renderAverages);
@@ -363,7 +408,7 @@ if('serviceWorker'in navigator){
   }).catch(()=>{$('update-status').textContent='Offline installation is unavailable in this browser. Saved entries still work.';});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){swRegistration?.update().catch(()=>{});considerUpdate();}});
 }
-$('check-update').addEventListener('click',async()=>{if(!swRegistration){$('update-status').textContent='Updates require an HTTPS browser that supports service workers.';return;}$('update-status').textContent='Checking…';try{await swRegistration.update();if(swRegistration.waiting){waitingWorker=swRegistration.waiting;considerUpdate();$('update-status').textContent='Update ready.';}else $('update-status').textContent=swRegistration.installing?'Downloading the new version…':'Up to date · v1.5.0';}catch{$('update-status').textContent='Could not check while offline. The app will retry when opened online.';}});
+$('check-update').addEventListener('click',async()=>{if(!swRegistration){$('update-status').textContent='Updates require an HTTPS browser that supports service workers.';return;}$('update-status').textContent='Checking…';try{await swRegistration.update();if(swRegistration.waiting){waitingWorker=swRegistration.waiting;considerUpdate();$('update-status').textContent='Update ready.';}else $('update-status').textContent=swRegistration.installing?'Downloading the new version…':'Up to date · v1.6.0';}catch{$('update-status').textContent='Could not check while offline. The app will retry when opened online.';}});
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;$('install-app').hidden=false;});
 $('install-app').addEventListener('click',async()=>{await installPrompt?.prompt();installPrompt=null;$('install-app').hidden=true;});
 window.addEventListener('appinstalled',()=>{$('install-app').hidden=true;});
