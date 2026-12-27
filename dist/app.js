@@ -1,4 +1,4 @@
-import { RATES, RULE_VERSION, SCHEMA_VERSION, STORAGE_KEY, RECOVERY_KEY, TECHNIQUES, LABELS, validateEntry, validateSchedule, scheduledProcedures, analyzeActivity, calculate, formatRVU, parseBackup, mergeData, summarize, summarizeCMSStyle, validDate, paymentRows, validatePayment } from './engine.js';
+import { RATES, RULE_VERSION, SCHEMA_VERSION, STORAGE_KEY, RECOVERY_KEY, TECHNIQUES, LABELS, validateEntry, validateSchedule, scheduleLocation, scheduledProcedures, analyzeActivity, calculate, formatRVU, parseBackup, mergeData, summarize, summarizeCMSStyle, validDate, paymentRows, validatePayment } from './engine.js';
 import { annualSalary } from './salary.js';
 window.backup = TrackerBackup.setup({id:'rvu', validate: value => Boolean(parseBackup(JSON.stringify(value))), read: () => JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'), write: value => localStorage.setItem(STORAGE_KEY,JSON.stringify(parseBackup(JSON.stringify(value))))});
 const $ = id => document.getElementById(id);
@@ -91,6 +91,18 @@ function renderCalendar() {
     button.addEventListener('click',()=>pickDate(date));container.append(button);
   }
 }
+const locationButtons = document.querySelectorAll('[data-location]');
+let selectedLocation;
+function selectLocation(value) {
+  selectedLocation = value;
+  for (const button of locationButtons) button.setAttribute('aria-pressed',button.dataset.location === value);
+}
+for (const button of locationButtons) button.addEventListener('click',()=>{
+  if (selectedLocation === button.dataset.location) return;
+  selectLocation(button.dataset.location);
+  scheduleDirty=true;
+  renderSchedule();
+});
 function scheduleInput() {
   if($('scheduled-patients').value.trim()===''||$('scheduled-doubles').value.trim()==='')throw new Error('Enter scheduled patients and doubles (0 if none).');
   const patients=Number($('scheduled-patients').value),doubles=Number($('scheduled-doubles').value);
@@ -99,10 +111,10 @@ function scheduleInput() {
 function renderScheduleCalculation() {
   let valid=false;
   try {
-    const s=scheduleInput();valid=true;
+    const s=scheduleInput();valid=!!selectedLocation;
     $('scheduled-total').textContent=s.procedures;
     $('schedule-equation').textContent=`${s.patients} patients + ${s.doubles} doubles = ${s.procedures} procedures`;
-    $('schedule-error').textContent='';
+    $('schedule-error').textContent=valid||!scheduleDirty?'':'Choose a location.';
   } catch(error) {
     $('scheduled-total').textContent='—';$('schedule-equation').textContent='A double is one patient having an EGD + colonoscopy.';
     $('schedule-error').textContent=scheduleDirty?error.message:'';
@@ -112,6 +124,7 @@ function renderScheduleCalculation() {
 function renderSchedule() {
   const s=data.schedules.find(s=>s.date===selectedDate);
   if(!scheduleDirty||scheduleDate!==selectedDate){
+    selectLocation(s?.location ?? scheduleLocation(selectedDate));
     $('scheduled-patients').value=s?s.patients:'';$('scheduled-doubles').value=s?s.doubles:0;scheduleDate=selectedDate;
   }
   $('clear-schedule').hidden=!s;$('clear-schedule').disabled=blockedStorage;
@@ -123,7 +136,7 @@ function renderSchedule() {
 for(const id of ['scheduled-patients','scheduled-doubles'])$(id).addEventListener('input',()=>{scheduleDirty=true;renderSchedule();});
 $('schedule-form').addEventListener('submit',event=>{
   event.preventDefault();
-  let s;try{const values=scheduleInput();s=validateSchedule({date:selectedDate,patients:values.patients,doubles:values.doubles,updatedAt:timestamp()});}catch(error){$('schedule-error').textContent=error.message;return;}
+  let s;try{const values=scheduleInput();if(!selectedLocation)throw new Error("Choose a location.");s=validateSchedule({date:selectedDate,location:selectedLocation,patients:values.patients,doubles:values.doubles,updatedAt:timestamp()});}catch(error){$('schedule-error').textContent=error.message;return;}
   const next={...data,schedules:[...data.schedules.filter(x=>x.date!==selectedDate),s],scheduleTombstones:{...data.scheduleTombstones}};
   delete next.scheduleTombstones[selectedDate];
   if(saveData(next)){scheduleDirty=false;renderSchedule();toast('Daily schedule saved.');considerUpdate();}
@@ -319,7 +332,9 @@ $('export-json').addEventListener('click',()=>{
   download(JSON.stringify({...data,exportedAt:new Date().toISOString()},null,2),'application/json',`rvu-daily-backup-${localDate()}.json`);$('backup-status').textContent=`Exported ${data.entries.length} saved entries and ${data.schedules.length} daily schedules, including payment tracking and ${data.notes.length} notes. Keep this file to restore or transfer phones.`;
 });
 $('export-original').addEventListener('click',()=>{const original=localStorage.getItem(RECOVERY_KEY);if(original)download(original,'application/json',`rvu-daily-before-wrvu-update.json`);});
-$('export-csv').addEventListener('click',()=>{const rows=analyzeActivity(data.entries,data.schedules).rows;download('Date,Scheduled patients,Scheduled doubles,Scheduled procedures,Completed patients,Completed procedures,Completed colonoscopies,Completed doubles,Completed EGDs,Work RVUs\r\n'+rows.map(r=>[r.date,r.scheduledPatients,r.scheduledDoubles,r.scheduledProcedures,r.cases,r.completedProcedures,r.colon,r.doubles,r.egd,formatRVU(r.units)].join(',')).join('\r\n'),'text/csv',`rvu-daily-totals-${localDate()}.csv`);$('backup-status').textContent='Daily totals and schedules exported. Use the JSON backup for importing.';});
+$('export-csv').addEventListener('click',()=>{const rows=analyzeActivity(data.entries,data.schedules).rows;
+  const locations=new Map(data.schedules.map(s=>[s.date,s.location]));
+  download('Date,Scheduled patients,Scheduled doubles,Scheduled procedures,Completed patients,Completed procedures,Completed colonoscopies,Completed doubles,Completed EGDs,Work RVUs,Location\r\n'+rows.map(r=>[r.date,r.scheduledPatients,r.scheduledDoubles,r.scheduledProcedures,r.cases,r.completedProcedures,r.colon,r.doubles,r.egd,formatRVU(r.units),locations.get(r.date) ?? scheduleLocation(r.date)].join(',')).join('\r\n'),'text/csv',`rvu-daily-totals-${localDate()}.csv`);$('backup-status').textContent='Daily totals and schedules exported. Use the JSON backup for importing.';});
 $('import-json').addEventListener('click',()=>$('import-file').click());
 $('import-file').addEventListener('change',async event=>{
   const file=event.target.files?.[0];event.target.value='';if(!file)return;
@@ -348,7 +363,7 @@ if('serviceWorker'in navigator){
   }).catch(()=>{$('update-status').textContent='Offline installation is unavailable in this browser. Saved entries still work.';});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){swRegistration?.update().catch(()=>{});considerUpdate();}});
 }
-$('check-update').addEventListener('click',async()=>{if(!swRegistration){$('update-status').textContent='Updates require an HTTPS browser that supports service workers.';return;}$('update-status').textContent='Checking…';try{await swRegistration.update();if(swRegistration.waiting){waitingWorker=swRegistration.waiting;considerUpdate();$('update-status').textContent='Update ready.';}else $('update-status').textContent=swRegistration.installing?'Downloading the new version…':'Up to date · v1.4.0';}catch{$('update-status').textContent='Could not check while offline. The app will retry when opened online.';}});
+$('check-update').addEventListener('click',async()=>{if(!swRegistration){$('update-status').textContent='Updates require an HTTPS browser that supports service workers.';return;}$('update-status').textContent='Checking…';try{await swRegistration.update();if(swRegistration.waiting){waitingWorker=swRegistration.waiting;considerUpdate();$('update-status').textContent='Update ready.';}else $('update-status').textContent=swRegistration.installing?'Downloading the new version…':'Up to date · v1.5.0';}catch{$('update-status').textContent='Could not check while offline. The app will retry when opened online.';}});
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;$('install-app').hidden=false;});
 $('install-app').addEventListener('click',async()=>{await installPrompt?.prompt();installPrompt=null;$('install-app').hidden=true;});
 window.addEventListener('appinstalled',()=>{$('install-app').hidden=true;});

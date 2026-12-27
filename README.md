@@ -2,6 +2,10 @@
 
 A small, local-first, installable PWA for GI work RVU tracking. Source lives in **asre1212/rvu**.
 
+## Daily location (v1.5.0)
+
+Choose NOG or Sheffield in the Journal and save the schedule. The update and older JSON imports fill missing 2026 schedule locations with NOG. Dates with cases alone use the same 2026 default without creating a schedule. For other years choose a location when saving. Schema 6 JSON backups and daily CSV exports include location.
+
 ## Analysis notes
 
 The bottom of Analysis has a collapsed **Notes** section. Open it to type a multiline note and save it with the date and time entered, newest first. Notes span all analysis periods and stay in the existing local device storage; they are never sent to GitHub or a server. Schema 5 JSON backups include notes, and importing schemas 1–4 preserves existing notes. Back up before changing devices or clearing website data. An unsaved note delays automatic app updates.
