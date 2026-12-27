@@ -27,3 +27,7 @@
 .saved-note {border-top:1px solid var(--border,#d5d9d5);margin-top:18px;padding-top:16px}
 .saved-note time {font-size:.85rem;color:var(--muted,#66756c)}
 .saved-note p {white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+
+.location-picker button{min-height:44px}
+.location-picker button[aria-pressed=true]{background:var(--green);color:#fff}
+.location-picker button[aria-pressed=true]::before{content:"✓" / "";margin-right:6px}

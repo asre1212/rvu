@@ -1,6 +1,6 @@
 export const RULE_VERSION = '2026-work-rvu-v2';
 export const LEGACY_RULE_VERSION = '2026-custom-50-v1';
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const STORAGE_KEY = 'rvu-daily-v1';
 export const RECOVERY_KEY = 'rvu-daily-before-work-rvu-v2';
 export const RATES = Object.freeze({
@@ -47,7 +47,7 @@ export function validateEntry(e) {
 export function parseBackup(text) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('Choose a valid RVU Daily JSON backup.'); }
-  if (data?.app !== 'rvu-daily' || ![1,2,3,4,SCHEMA_VERSION].includes(data?.schemaVersion) || !Array.isArray(data.entries) || data.entries.length > 50000) throw new Error('This is not a supported RVU Daily backup.');
+  if (data?.app !== 'rvu-daily' || ![1,2,3,4,5,SCHEMA_VERSION].includes(data?.schemaVersion) || !Array.isArray(data.entries) || data.entries.length > 50000) throw new Error('This is not a supported RVU Daily backup.');
   const entries = data.entries.map(validateEntry);
   if (new Set(entries.map(e => e.id)).size !== entries.length) throw new Error('Backup contains duplicate entry IDs.');
   const tombstones = data.tombstones ?? {};
@@ -92,10 +92,17 @@ export function scheduledProcedures(patients, doubles) {
   if (!Number.isInteger(doubles) || doubles < 0 || doubles > patients) throw new Error('Doubles must be a whole number between 0 and the scheduled patient count.');
   return patients + doubles;
 }
+export function scheduleLocation(date) {
+  return date.startsWith('2026-') ? 'NOG' : undefined;
+}
 export function validateSchedule(s) {
   if (!s || typeof s !== 'object' || !validDate(s.date) || typeof s.updatedAt !== 'string' || !Number.isFinite(Date.parse(s.updatedAt))) throw new Error('Invalid daily schedule in backup.');
   scheduledProcedures(s.patients,s.doubles);
-  return {date:s.date,patients:s.patients,doubles:s.doubles,updatedAt:s.updatedAt};
+  const location = s.location === undefined ? scheduleLocation(s.date) : s.location;
+  if (location !== undefined && !['NOG','Sheffield'].includes(location)) throw new Error('Invalid schedule location.');
+  const schedule = {date:s.date,patients:s.patients,doubles:s.doubles,updatedAt:s.updatedAt};
+  if (location) schedule.location = location;
+  return schedule;
 }
 // A double is one encounter with two completed scopes, regardless of technique count.
 // Missing schedules are unknown, not zero. Future dates can be excluded by the caller.

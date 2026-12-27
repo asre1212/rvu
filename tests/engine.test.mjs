@@ -81,7 +81,7 @@ test('malformed backups rejected atomically',()=>{
   assert.equal(validDate('2026-02-29'),false);assert.equal(validDate('2028-02-29'),true);
 });
 
-const schedule=(changes={})=>({date:'2026-11-01',patients:4,doubles:2,updatedAt:'2026-11-01T18:00:00Z',...changes});
+const schedule=(changes={})=>({location:'NOG',date:'2026-11-01',patients:4,doubles:2,updatedAt:'2026-11-01T18:00:00Z',...changes});
 test('four scheduled patients with two doubles are six scheduled procedures',()=>{
   assert.equal(scheduledProcedures(4,2),6);
   assert.equal(scheduledProcedures(4,0),4);
@@ -178,4 +178,22 @@ test('invalid payment records and duplicate payment dates fail import atomically
   for(const bad of [{...p,date:'2026-02-30'},{...p,manual:1},{...p,paidAt:'bad'},{...p,updatedAt:null}])assert.throws(()=>validatePayment(bad));
   assert.throws(()=>parseBackup(JSON.stringify({...backup([]),payments:[p,p]})));
   assert.throws(()=>parseBackup(JSON.stringify({...backup([]),payments:null})));
+});
+
+test('location migration preserves each record and repeated imports respect later choices',()=>{
+  const schedules=['2025-12-31','2026-01-01','2026-12-31','2027-01-01'].map((date,i)=>
+    ({date,patients:i,doubles:0,updatedAt:'2026-01-01T12:00:00Z'}));
+  for(const schemaVersion of [3,4,5]){
+    const source={...backup([entry()]),schemaVersion,schedules,scheduleTombstones:{'2026-03-01':'2026-03-02T12:00:00Z'}};
+    const expected={...source,schemaVersion:SCHEMA_VERSION,schedules:schedules.map((s,i)=>i===1||i===2?{...s,location:'NOG'}:s)};
+    const migrated=parseBackup(JSON.stringify(source));
+    assert.deepEqual(migrated,expected);
+    assert.deepEqual(parseBackup(JSON.stringify(migrated)),expected);
+    const edited=structuredClone(migrated);
+    for(const i of [1,3]) Object.assign(edited.schedules[i],{location:'Sheffield',updatedAt:'2027-01-01T12:00:00Z'});
+    const restored=parseBackup(JSON.stringify(edited));
+    assert.deepEqual(restored,edited);
+    assert.deepEqual(mergeData(restored,migrated).schedules,edited.schedules);
+  }
+  for(const location of ['Other','',null,42]) assert.throws(()=>validateSchedule(schedule({location})),/location/);
 });
